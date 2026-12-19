@@ -404,7 +404,21 @@ section("frame caps, wake sources, geometry cache, report (the #30 tail)");
     const src = require("fs").readFileSync(srcPath("engine.ts"), "utf8");
     // Sized to the content's own box, not the scroller's scroll size, which
     // includes the wrapper: that could only grow (1.6.6, a phone).
-    ok("the scrolled wrapper is sized from the content's box and the scroller's client size, never its scroll size", /const cr = view\.contentDOM\.getBoundingClientRect\(\);\s*const width = Math\.max\(1, sc\.clientWidth, Math\.ceil\(cr\.right - left\)\);\s*const height = Math\.max\(1, sc\.clientHeight, Math\.ceil\(cr\.bottom - top\)\);/.test(src) && !/sc\.scrollWidth|sc\.scrollHeight/.test(src));
+    ok("the scrolled wrapper is sized from the content's box, its scrollWidth and the scroller's client size, never the scroller's scroll size", /const cr = view\.contentDOM\.getBoundingClientRect\(\);\s*const \{ width, height \} = scrolledWrapperSize\(\{ left, top \}, \{ width: sc\.clientWidth, height: sc\.clientHeight \}, cr, view\.contentDOM\.scrollWidth\);/.test(src) && !/sc\.scrollWidth|sc\.scrollHeight/.test(src));
+    // Issue #65, measured in Obsidian 1.15.1: a Source mode table row 1,460 px
+    // wide in a 606 px content box, the scroller 670 px wide and scrolled
+    // 605.6 px right, the caret at x 1001 on that row. Sized to the box, the
+    // wrapper ended at x 408 and the caret was clipped.
+    const size = T.scrolledWrapperSize;
+    const origin = { left: -262, top: -40 };
+    const client = { width: 670, height: 724 };
+    const box = { left: -230, right: 376, bottom: 300 };
+    const wide = size(origin, client, box, 1460);
+    ok("a line wider than the content box: the wrapper reaches the line's end (#65)", wide.width === 1492 && origin.left + wide.width > 1001, wide);
+    ok("...the height still from the content's box and the client height", wide.height === 724, wide);
+    ok("no overflowing line: the content box, as before", size(origin, client, box, 606).width === 670 && size({ left: 0, top: 0 }, { width: 500, height: 400 }, { left: 30, right: 900, bottom: 1200 }, 870).width === 900);
+    ok("...a scrollWidth of 0 (a detached content) or missing: never narrower than the box", size(origin, client, box, 0).width === 670 && size({ left: 0, top: 0 }, { width: 10, height: 10 }, { left: 0, right: 800, bottom: 5 }, undefined).width === 800);
+    ok("...and never below one pixel", size({ left: 0, top: 0 }, { width: 0, height: 0 }, { left: 0, right: 0, bottom: 0 }, 0).width === 1);
     ok("the tick re-places the canvas on every tick the scrolled wrapper's client position moved", /if \(!this\._wrapperPos \|\| this\._wrapperPos\.left !== left \|\| this\._wrapperPos\.top !== top\) \{\s*this\._wrapperPos = \{ left, top \};\s*this\._canvasPlaced = false;/.test(src));
     ok("...sized to the content at its origin, the fixed mode's inline top, left and clip taken off", /removeProperty\("top"\);\s*this\.canvasWrapper\.style\.removeProperty\("left"\);\s*this\.canvasWrapper\.style\.removeProperty\("clip-path"\);\s*this\.canvasWrapper\.style\.width = width \+ "px";\s*this\.canvasWrapper\.style\.height = height \+ "px";/.test(src));
     const css = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "styles.css"), "utf8");

@@ -23,7 +23,7 @@ import {
   WATCHDOG_STALE_MS,
   SCROLL_LOCK_MS,
 } from "../constants";
-import { fitCanvasRegion, wrapperClipForStatusBar } from "../util/geometry";
+import { fitCanvasRegion, scrolledWrapperSize, wrapperClipForStatusBar } from "../util/geometry";
 import { presetToCode } from "../settings/share";
 import { t } from "../i18n/i18n";
 import type { EditorView } from "@codemirror/view";
@@ -456,13 +456,16 @@ export const engineMethods = {
           // of the note and scrolled back to it: "the cursor is not where
           // the tap is ... the page automatically scrolls there" (a phone,
           // 2026-09-25). A phone turned from landscape did the same sideways.
+          // The content's extent includes the lines that overflow its box
+          // (a Source mode table row, a long line with wrapping off): sized
+          // to the box alone, a caret scrolled out on such a line was
+          // clipped (issue #65, scrolledWrapperSize).
           const sc = view.scrollDOM;
           const sr = sc.getBoundingClientRect();
           const top = Math.round(sr.top - sc.scrollTop);
           const left = Math.round(sr.left - sc.scrollLeft);
           const cr = view.contentDOM.getBoundingClientRect();
-          const width = Math.max(1, sc.clientWidth, Math.ceil(cr.right - left));
-          const height = Math.max(1, sc.clientHeight, Math.ceil(cr.bottom - top));
+          const { width, height } = scrolledWrapperSize({ left, top }, { width: sc.clientWidth, height: sc.clientHeight }, cr, view.contentDOM.scrollWidth);
           this._clipTop = Math.round(sr.top);
           const key = "scrolled|" + width + "," + height;
           if (key !== this._lastWrapperRect) {

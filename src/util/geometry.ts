@@ -102,6 +102,32 @@ export function wrapperClipForStatusBar(wrapper: { top: number; left: number; wi
 }
 
 // ---------------------------------------------------------------------------
+// The scrolled wrapper's size (the tick's scrolled branch): at least the
+// scroller's client box, and as far right and down as the note's text
+// reaches, measured from the content origin. The text reaches past the
+// content element's own box when a line does not wrap: a Source mode table
+// row, or every long line with wrapping off. Sized to the box alone, the
+// wrapper stopped at the window's width from the origin, so once the note
+// scrolled sideways the caret out on that row was past the wrapper's edge,
+// clipped, and no cursor showed (issue #65). `contentScrollWidth` is the
+// content element's scrollWidth, which counts what overflows it; never the
+// scroller's, which counts this wrapper too and could only ever grow (see
+// the tick). Pure; client coordinates.
+// ---------------------------------------------------------------------------
+export function scrolledWrapperSize(
+  origin: { left: number; top: number },
+  client: { width: number; height: number },
+  content: { left: number; right: number; bottom: number },
+  contentScrollWidth: number,
+): { width: number; height: number } {
+  const right = Math.max(content.right, content.left + (contentScrollWidth || 0));
+  return {
+    width: Math.max(1, client.width, Math.ceil(right - origin.left)),
+    height: Math.max(1, client.height, Math.ceil(content.bottom - origin.top)),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // User-preset helpers
 // Presets are stored as { [name]: settingsSnapshot } in plugin data under the
 // key "userPresets". They are a full snapshot of settings at save time so

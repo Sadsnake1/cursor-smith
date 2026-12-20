@@ -14,9 +14,9 @@ export const WORD_SMITH_URL = "https://youtu.be/HLq91cDWx0s";
 export const FUNDING_URL = "https://buymeacoffee.com/sadsnake1";
 
 export const WHATS_NEW = `
-- **New: Animate selections.** A switch at the end of the Smooth movement page. On, a selection that grows (Shift with the arrows, Home or End, or a drag) glides and smears like any other move, as it did before 1.8.3. Off by default, and saved with your look, so presets and share codes carry it (#63).
+- **Fixed:** in Source mode, the cursor no longer disappears on a line wider than the window, such as a wide table row, once the note scrolls sideways to follow it (#65).
 
-Thanks to addsh727 for the request.
+Thanks to playerofgames for the report.
 `;
 
 // The notes' own shape drawn as the page shows it: "### a heading" (a

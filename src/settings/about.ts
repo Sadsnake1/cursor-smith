@@ -14,9 +14,10 @@ export const WORD_SMITH_URL = "https://youtu.be/HLq91cDWx0s";
 export const FUNDING_URL = "https://buymeacoffee.com/sadsnake1";
 
 export const WHATS_NEW = `
-- **Fixed:** in Source mode, the cursor no longer disappears on a line wider than the window, such as a wide table row, once the note scrolls sideways to follow it (#65).
+- **Fixed:** with Motion smear on, the cursor no longer leaves pieces of its smear on the page when you jump through a note with Caps Lock on or Shift held (#68).
+- **Fixed:** deleting with Caps Lock on, the letters Back-man, Shredder and Rabbit hole take start from where they stood, not a little beside it.
 
-Thanks to playerofgames for the report.
+Thanks to SmagIV for the report.
 `;
 
 // The notes' own shape drawn as the page shows it: "### a heading" (a

@@ -261,4 +261,4 @@ function checkGoldens(T, Plugin) {
   return out;
 }
 
-module.exports = { checkGoldens, runScenario, runTorchScenario, runAnvilScenario, recordingCtx, pinned, EXTRA };
+module.exports = { checkGoldens, runScenario, runTorchScenario, runAnvilScenario, recordingCtx, pinned, EXTRA, makeGoldenEngine, frame, caretAt };

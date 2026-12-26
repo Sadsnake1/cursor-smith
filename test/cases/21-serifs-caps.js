@@ -6,7 +6,7 @@
 // its own, the cursor flips to its opposite color and grows a little from
 // its foot, easing in and out (effects-caps.ts).
 // One of the files test/test.js runs in order; see test/lib.js.
-const { T, ok, section, makeEngine, renderPanel, srcPath } = require("../lib");
+const { Plugin, T, ok, section, makeEngine, renderPanel, srcPath } = require("../lib");
 const fs = require("fs");
 
 section("Underline serifs");
@@ -311,4 +311,66 @@ section("When: the CRT ghosts and Speed demon");
   ok("the ghosts recorded by Ghosts while; a keystroke's heat by Heats while, a move's not while deleting alone",
      carets.includes("if (whenAllows(this.look.crtTrailWhen, deletingMove)) this.pushTrail(this.lastActive, deletingMove ? null : caret);") &&
      /if \(!whenAllows\(this\.look\.speedDemonWhen, kind === "delete"\)\) return;/.test(plugin) && /this\.look\.speedDemonWhen !== "deleting"/.test(carets));
+}
+
+// ---------------------------------------------------------------------------
+section("Caps Lock and Shift with Motion smear: no stains (issue #68)");
+{
+  // The grown cursor's scale was put on the whole smear, about the cursor: a
+  // Line's tail came out half as long again, past what the next frame
+  // clears, and stayed on the page in pieces. test/stains.js paints through
+  // a canvas that follows the transforms and measures what is left behind.
+  const { stain } = require("../stains");
+  const look = (cursorStyle, over) => Object.assign(T.presetWithDefaults({}), { cursorStyle, smear: true, smearStiffness: 0.7, smoothEnabled: true, catchUpSpeed: 0.6, capsLook: true, blinkingEnabled: false }, over);
+  const row = [[900, 300], [200, 300]], diagonal = [[900, 600], [140, 120]], down = [[140, 120], [140, 640]];
+  for (const style of ["Line", "Underline", "Box"]) {
+    const left = [row, diagonal, down].map(([a, b]) => stain(T, Plugin, look(style), a, b, { caps: true }));
+    ok(`${style}: nothing painted is left behind by a jump along the row, up across it or down`, left.every((px) => px === 0), left);
+  }
+  const more = [{ lineSerifs: true }, { smearTaper: true }, { crtEffect: true, crtGlitch: true, crtGlitchStrength: 2.5, crtGlitchAberration: 3 }]
+    .map((over) => stain(T, Plugin, look("Line", over), ...diagonal, { caps: true }));
+  ok("...nor with serifs, a tapered tail or Signal glitch", more.every((px) => px === 0), more);
+
+  // As long as it is without Caps Lock, thicker by what the cursor grew.
+  const reach = (style, caps) => { let x1 = 0; stain(T, Plugin, look(style), ...row, { caps, each: (e, b) => { if (e.lastActive.x === 200 && e._smearMoving) x1 = Math.max(x1, b.x1); } }); return x1; };
+  for (const [style, grew] of [["Line", 2], ["Box", 2]]) {
+    const plain = reach(style, false), caps = reach(style, true);
+    ok(`${style}: the smear reaches back as far as without Caps Lock, give or take its growth`, plain > 800 && Math.abs(caps - plain) <= grew, { plain, caps });
+  }
+
+  // At rest the quad is the cursor's own rect: grown just as without a smear.
+  const e = makeEngine({ cursorStyle: "Line", capsLook: true });
+  e.styleFor = (k) => e.settings[k];
+  e._caps = { amt: 1, at: 0, on: true };
+  const rest = { tl: { x: 10, y: 20 }, tr: { x: 13, y: 20 }, br: { x: 13, y: 44 }, bl: { x: 10, y: 44 } };
+  ok("a settled smear is the cursor's rect, corner for corner", JSON.stringify(e._capsTravel(rest, rest)) === JSON.stringify(rest));
+  const gone = e._capsTravel({ tl: { x: 310, y: 20 }, tr: { x: 313, y: 20 }, br: { x: 313, y: 44 }, bl: { x: 310, y: 44 } }, rest);
+  const cx = 11.5, painted = cx + (gone.tr.x - cx) * 1.5;
+  ok("a corner 300 px away is painted 300 px away, plus the 0.75 px the cursor grew there", Math.abs(painted - 313.75) < 1e-9, painted);
+  e._caps.amt = 0;
+  ok("...and untouched with the look out", e._capsTravel(gone, rest) === gone);
+}
+
+section("Caps Lock and Shift: an eater keeps the letters where they stood (issue #68)");
+{
+  // Back-man, Shredder and Rabbit hole draw the letters they take in the
+  // page's own coordinates. Inside the grown cursor's scale those landed
+  // beside the text.
+  const { stain } = require("../stains");
+  for (const [style, w, grown] of [["Line", 8, 12], ["Box", 8, 9.2]]) {
+    const look = Object.assign(T.presetWithDefaults({}), { cursorStyle: style, capsLook: true, blinkingEnabled: false });
+    let engine = null, scales = 0, eaten = null;
+    stain(T, Plugin, look, [400, 300], [400, 300], { caps: true, frames: 1, each: (e) => { engine = e; } });
+    const ctx = engine.ctx;
+    engine.ctx = new Proxy(ctx, {
+      get: (t, p) => (p === "scale" ? () => { scales++; } : t[p]),
+      set: (t, p, v) => { t[p] = v; return true; },
+    });
+    engine._eaterNow = () => ({ kind: "backman", back: false, m: 1 });
+    engine.eaterMoving = () => true;
+    engine.drawEater = (_ctx, own) => { eaten = own; return true; };
+    if (style === "Box") engine.drawBoxCursor(); else engine.drawGenericCaret(false);
+    ok(`${style}: the eater starts from the grown rect (${w} px wide, ${grown} grown), drawn in no scale`,
+       !!eaten && Math.abs(eaten.w - grown) < 0.05 && scales === 0, { eaten, scales });
+  }
 }

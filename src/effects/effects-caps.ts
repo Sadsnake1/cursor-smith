@@ -27,6 +27,7 @@
 // input event there).
 import { Platform } from "obsidian";
 import { capsColor } from "../util/color";
+import type { Quad, QuadKey } from "../types";
 import type CursorSmithPlugin from "../plugin";
 
 // How much bigger the cursor grows (a Line: much thicker, barely taller -
@@ -240,17 +241,54 @@ export const effectsCapsMethods = {
     for (const t of [this.overlay, this.glowEl]) if (t) t.style.filter = want;
   },
 
+  // The scale the cursor is grown by, as last eased (capsAmount), or null
+  // while it is its own size.
+  _capsScaleNow(this: CursorSmithPlugin, line: boolean) {
+    const k = this.look.capsLookGrow === false || !this._caps ? 0 : this._caps.amt;
+    return k > 0 ? capsScale(k, line) : null;
+  },
+
   // Grows what is painted next - the cursor in its rect (x, y, w, h), a
   // Line or not (capsScale) - as far as the look is in. Inside the caller's
   // save/restore.
+  //
+  // For what stands at the cursor only. Anything placed on the page itself
+  // is thrown away from the cursor by the scale, the further the more: the
+  // smear takes that back out (_capsTravel), an eater is not drawn in here
+  // at all (_capsRect).
   _capsGrow(this: CursorSmithPlugin, ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, now: number, line = false) {
-    if (this.look.capsLookGrow === false) return;
-    const k = this.capsAmount(now);
-    if (!(k > 0)) return;
-    const s = capsScale(k, line);
+    this.capsAmount(now);
+    const s = this._capsScaleNow(line);
+    if (!s) return;
     const cx = x + w / 2, cy = s.foot ? y + h : y + h / 2;
     ctx.translate(cx, cy);
     ctx.scale(s.sx, s.sy);
     ctx.translate(-cx, -cy);
+  },
+
+  // The smear's corners `q` for painting inside _capsGrow, over the resting
+  // cursor's own `rest`: how far each corner has travelled, with the scale
+  // taken out. Scaled, each lands where the smear has it plus what the
+  // cursor grew by there, so a grown cursor drags a tail as thick as itself
+  // and no longer than before. It was the whole quad that was scaled: a
+  // Line's smear came out half as long again, past the text it left and
+  // past what the next frame clears, and stayed on the page in pieces, one
+  // a frame (issue #68).
+  _capsTravel(this: CursorSmithPlugin, q: Quad, rest: Quad): Quad {
+    const s = this._capsScaleNow(this.styleFor("cursorStyle") === "Line");
+    if (!s) return q;
+    const at = (k: QuadKey) => ({ x: rest[k].x + (q[k].x - rest[k].x) / s.sx, y: rest[k].y + (q[k].y - rest[k].y) / s.sy });
+    return { tl: at("tl"), tr: at("tr"), br: at("br"), bl: at("bl") };
+  },
+
+  // The cursor's rect as _capsGrow would grow it, for an eater to start from
+  // and go back to. An eater draws the letters it takes where they stood on
+  // the page, so it is drawn outside the scale: inside it, a word deleted
+  // with Caps Lock on was eaten beside where it was.
+  _capsRect(this: CursorSmithPlugin, x: number, y: number, w: number, h: number, now: number, line = false) {
+    this.capsAmount(now);
+    const s = this._capsScaleNow(line);
+    if (!s) return { x, y, w, h };
+    return { x: x + (w - w * s.sx) / 2, y: s.foot ? y + h - h * s.sy : y + (h - h * s.sy) / 2, w: w * s.sx, h: h * s.sy };
   },
 };

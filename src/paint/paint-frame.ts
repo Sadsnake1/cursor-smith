@@ -7,6 +7,7 @@
 // stack, and the wrapper's blend.
 
 import { DIRTY_RECT_CLEAR, SERIF_MAX_SPAN_RATIO, SERIF_MIN_SPAN_PX } from "../constants";
+import { capsScale } from "../effects/effects-caps";
 import type { Bounds, QuadKey } from "../types";
 import type CursorSmithPlugin from "../plugin";
 
@@ -68,6 +69,15 @@ export const paintFrameMethods = {
     if (this.look.crtEffect && this.look.glow) {
       pad += 10 * (this.glowHeatScale() - 1);
     }
+    // Caps Lock and Shift grow the cursor (effects-caps.ts): its own size
+    // over again at most, wherever its corners are (_capsTravel), with a
+    // Line's serifs. The base pad holds that for body text, not for a large
+    // heading. Asked for in full from the key on: the ease is a frame behind.
+    const grown = this.look.capsLookGrow !== false && ((this._caps ? this._caps.amt : 0) > 0 || this._capsWanted());
+    if (grown) {
+      const s = capsScale(1, this.styleFor("cursorStyle") === "Line");
+      pad += Math.max((s.sx - 1) * Math.max(a.w || 0, a.actualCharWidth || 0), (s.sy - 1) * (a.h || 0));
+    }
     // A Signal Glitch throws slices far outside the caret box, and anything
     // painted outside the damage rect is never cleared - it would leave
     // permanent debris on the canvas. Widen the rect to cover the worst-case
@@ -79,7 +89,8 @@ export const paintFrameMethods = {
       const abr = Math.max(0, Math.min(3, this.look.crtGlitchAberration ?? 1));
       // 14 * strength * reach(<=2.2) is the slice throw; the width stretch
       // adds up to ~28% of the caret width per side; then the channel split.
-      pad += 14 * st * 2.2 + 3.2 * abr + (a.w || 0) * 0.3 + 4;
+      // Thrown further with the cursor grown: the slices are in its scale.
+      pad += (14 * st * 2.2 + 3.2 * abr + (a.w || 0) * 0.3 + 4) * (grown ? capsScale(1, this.styleFor("cursorStyle") === "Line").sx : 1);
     }
     return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
   },

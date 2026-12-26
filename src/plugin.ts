@@ -189,6 +189,9 @@ export default class CursorSmithPlugin extends Plugin {
   declare _capsFlip: EffectsMethods["_capsFlip"];
   declare _capsAccent: EffectsMethods["_capsAccent"];
   declare _capsGrow: EffectsMethods["_capsGrow"];
+  declare _capsScaleNow: EffectsMethods["_capsScaleNow"];
+  declare _capsTravel: EffectsMethods["_capsTravel"];
+  declare _capsRect: EffectsMethods["_capsRect"];
   declare _backManSelected: EffectsMethods["_backManSelected"];
   declare spawnBackManMeal: EffectsMethods["spawnBackManMeal"];
   declare backManPose: EffectsMethods["backManPose"];

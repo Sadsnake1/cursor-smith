@@ -159,12 +159,14 @@ export const paintShapeMethods = {
   // The caret's body as a set of corner points: the smear quad while Motion
   // Smear is deforming it, otherwise the plain rect.
   cursorCorners(this: CursorSmithPlugin, rx: number, ry: number, rw: number, rh: number): Quad {
-    return this.smearCorners() || {
+    const rest = {
       tl: { x: rx, y: ry },
       tr: { x: rx + rw, y: ry },
       br: { x: rx + rw, y: ry + rh },
       bl: { x: rx, y: ry + rh },
     };
+    const smear = this.smearCorners();
+    return smear ? this._capsTravel(smear, rest) : rest;
   },
 
   fillCursorShape(this: CursorSmithPlugin, ctx: CanvasRenderingContext2D, rx: number, ry: number, rw: number, rh: number) {
@@ -476,8 +478,9 @@ export const paintShapeMethods = {
     const gsGen = this.eaterMoving(now) ? null : this._glitchNow(now);
 
     // Grown from its foot while Caps Lock is on or Shift held
-    // (effects-caps.ts).
-    this._capsGrow(ctx, rx, ry, rw, rh, now, !isUnderline);
+    // (effects-caps.ts). An eater is not: it starts from the grown rect.
+    const eats = !!this._eaterNow(now);
+    if (!eats) this._capsGrow(ctx, rx, ry, rw, rh, now, !isUnderline);
 
     // Line + serifs = classic I-beam. An Underline's serifs are its own
     // (since 1.7.7): a tick up at each end - capping it with two more bars
@@ -517,7 +520,8 @@ export const paintShapeMethods = {
       // The gap the caret stands at: a Line is drawn centered on it.
       const gx = isUnderline ? rx : rx + rw / 2;
       const bodyAlpha = 0.9 * blinkAlpha * bodyOpacity;
-      if (this.drawEater(ctx, { x: rx, y: ry, w: rw, h: rh }, gx, ctx.fillStyle, 0, 0, now, (x, y, w, h) => this._bodyPaint(x, y, w, h, color, bodyAlpha))) {
+      const own = eats ? this._capsRect(rx, ry, rw, rh, now, !isUnderline) : { x: rx, y: ry, w: rw, h: rh };
+      if (this.drawEater(ctx, own, gx, ctx.fillStyle, 0, 0, now, (x, y, w, h) => this._bodyPaint(x, y, w, h, color, bodyAlpha))) {
         ctx.restore();
         return;
       }
@@ -586,8 +590,9 @@ export const paintShapeMethods = {
       // don't reintroduce one).
       this._armGlow(ctx, color, 10 * blinkAlpha);
       // Grown from its foot while Caps Lock is on or Shift held
-      // (effects-caps.ts).
-      this._capsGrow(ctx, active.x, active.top, renderW, active.h, now);
+      // (effects-caps.ts). An eater is not: it starts from the grown rect.
+      const eats = !!this._eaterNow(now);
+      if (!eats) this._capsGrow(ctx, active.x, active.top, renderW, active.h, now);
 
       // Signal Glitch takes over the body of the cursor entirely while a burst
       // is live - it replaces the fill/stroke rather than layering on top,
@@ -607,7 +612,8 @@ export const paintShapeMethods = {
       const paintStyle = this._bodyPaint(active.x, active.top, renderW, active.h, color, 0.9 * blinkAlpha * bodyOpacity);
       // An eater (effects-eaters.ts) has the box while it eats: Back-man, or
       // the box morphed into Shredder's line or Rabbit hole's floor.
-      if (this.drawEater(ctx, { x: active.x, y: active.top, w: renderW, h: active.h }, active.x, paintStyle, hollow ? strokeW : 0, this.cornerRadius(Math.min(renderW, active.h)), now, (x, y, w, h) => this._bodyPaint(x, y, w, h, color, 0.9 * blinkAlpha * bodyOpacity))) {
+      const own = eats ? this._capsRect(active.x, active.top, renderW, active.h, now) : { x: active.x, y: active.top, w: renderW, h: active.h };
+      if (this.drawEater(ctx, own, active.x, paintStyle, hollow ? strokeW : 0, this.cornerRadius(Math.min(renderW, active.h)), now, (x, y, w, h) => this._bodyPaint(x, y, w, h, color, 0.9 * blinkAlpha * bodyOpacity))) {
         // drawn
       } else if (hollow) {
         // Stroke exactly the path the solid style fills, so the outline
